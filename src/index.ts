@@ -8,6 +8,7 @@ import jwt from 'jsonwebtoken';
 import nodemailer from 'nodemailer';
 import { randomInt } from 'crypto';
 import { z, ZodError } from 'zod';
+import { defaultPlan } from './default-plan';
 
 const secret = process.env.JWT_SECRET;
 if (!secret || secret.length < 16) throw new Error('JWT_SECRET must contain at least 16 characters');
@@ -54,7 +55,7 @@ app.put('/api/profile', asyncRoute(async (req, res) => {
   const body = z.object({ name: z.string().trim().max(80), age: z.number().int().min(13).max(120).nullable(), heightCm: z.number().min(50).max(250).nullable(), weightKg: z.number().min(20).max(500).nullable(), bodyFat: z.number().min(1).max(75).nullable(), goal: z.string().max(120) }).parse(req.body);
   res.json(await User.findByIdAndUpdate(res.locals.userId, body, { new: true, runValidators: true }));
 }));
-app.get('/api/plan', asyncRoute(async (_req, res) => { const plan = await Plan.findOne({ userId: res.locals.userId }); res.json(plan || { split: 'My split', days: [] }); }));
+app.get('/api/plan', asyncRoute(async (_req, res) => { const plan = await Plan.findOneAndUpdate({ userId: res.locals.userId }, { $setOnInsert: { userId: res.locals.userId, ...defaultPlan } }, { upsert: true, new: true, setDefaultsOnInsert: false }); res.json(plan); }));
 app.put('/api/plan', asyncRoute(async (req, res) => {
   const body = z.object({ split: z.string().max(80), days: z.array(z.object({ day: z.number().int().min(0).max(6), title: z.string().max(80), exercises: z.array(z.string().trim().min(1).max(100)).max(30) })).max(7) }).refine(v => new Set(v.days.map(d => d.day)).size === v.days.length, 'Days must be unique').parse(req.body);
   res.json(await Plan.findOneAndUpdate({ userId: res.locals.userId }, body, { upsert: true, new: true, runValidators: true }));

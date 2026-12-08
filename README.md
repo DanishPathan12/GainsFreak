@@ -18,3 +18,9 @@ Use `npm run typecheck` to check types, `npm run build` to compile, and `npm sta
 - Authenticated endpoints require `Authorization: Bearer <token>`.
 
 The API hashes short-lived OTPs and rate limits authentication requests. For deployment, configure HTTPS, a strong secret, SMTP, restricted CORS and production infrastructure.
+
+## Default workout plan
+
+Users who do not yet have a saved plan receive the five-day PPL + Upper/Lower plan when they open their plan. Thursday and Sunday are rest days. Exercise names include the prescribed working sets and rep ranges because the current plan model stores exercises as text.
+
+To add this plan to all existing users who do not have a saved plan, run `npm run seed:default-plan` from this directory with `MONGODB_URI` configured. The seeder can be run again safely and does not replace existing plans, including intentionally empty plans.
