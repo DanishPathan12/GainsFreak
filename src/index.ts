@@ -51,7 +51,7 @@ app.post('/auth/verify-otp', authLimiter, asyncRoute(async (req, res) => {
 app.use('/api', auth);
 app.get('/api/profile', asyncRoute(async (_req, res) => { const [user] = await db.select().from(users).where(eq(users.id, res.locals.userId)); if (!user) return res.status(404).json({ error: 'User not found.' }); res.json(user); }));
 app.put('/api/profile', asyncRoute(async (req, res) => {
-  const body = z.object({ name: z.string().trim().max(80), age: z.number().int().min(13).max(120).nullable(), heightCm: z.number().min(50).max(250).nullable(), weightKg: z.number().min(20).max(500).nullable(), bodyFat: z.number().min(1).max(75).nullable(), goal: z.string().max(120) }).parse(req.body);
+  const body = z.object({ name: z.string().trim().max(80), age: z.number().int().min(13).max(120).nullable(), heightCm: z.number().min(50).max(250).nullable(), weightKg: z.number().min(20).max(500).nullable(), bodyFat: z.number().min(1).max(75).nullable(), goal: z.string().max(120), sex: z.enum(['male', 'female']).nullable().optional(), waistCm: z.number().min(20).max(300).nullable().optional(), neckCm: z.number().min(10).max(100).nullable().optional(), activityFactor: z.union([z.literal(1.2), z.literal(1.375), z.literal(1.55), z.literal(1.725), z.literal(1.9)]).nullable().optional(), calorieIntake: z.number().min(0).max(20000).nullable().optional(), averageIntake: z.number().min(0).max(20000).nullable().optional(), weightChangeKg: z.number().min(-200).max(200).nullable().optional(), trackingDays: z.number().int().min(1).max(3650).nullable().optional() }).parse(req.body);
   const [user] = await db.update(users).set({ ...body, updatedAt: new Date() }).where(eq(users.id, res.locals.userId)).returning();
   res.json(user ?? null);
 }));

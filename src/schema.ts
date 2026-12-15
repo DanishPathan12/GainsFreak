@@ -8,6 +8,9 @@ const id = () => text('id').primaryKey().$defaultFn(() => randomUUID());
 export const users = pgTable('users', {
   id: id(), email: text('email').notNull().unique(), name: text('name').notNull().default(''),
   age: integer('age'), heightCm: doublePrecision('height_cm'), weightKg: doublePrecision('weight_kg'),
+  sex: text('sex'), waistCm: doublePrecision('waist_cm'), neckCm: doublePrecision('neck_cm'),
+  activityFactor: doublePrecision('activity_factor'), calorieIntake: doublePrecision('calorie_intake'),
+  averageIntake: doublePrecision('average_intake'), weightChangeKg: doublePrecision('weight_change_kg'), trackingDays: integer('tracking_days'),
   bodyFat: doublePrecision('body_fat'), goal: text('goal').notNull().default(''),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
