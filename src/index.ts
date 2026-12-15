@@ -4,7 +4,7 @@ import cors from 'cors';
 import rateLimit from 'express-rate-limit';
 import { and, desc, eq, gt, lt, sql } from 'drizzle-orm';
 import { db, pool } from './db';
-import { otps, plans, sessions, users } from './schema';
+import { bodySnapshots, otps, plans, sessions, users } from './schema';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import nodemailer from 'nodemailer';
@@ -52,9 +52,17 @@ app.use('/api', auth);
 app.get('/api/profile', asyncRoute(async (_req, res) => { const [user] = await db.select().from(users).where(eq(users.id, res.locals.userId)); if (!user) return res.status(404).json({ error: 'User not found.' }); res.json(user); }));
 app.put('/api/profile', asyncRoute(async (req, res) => {
   const body = z.object({ name: z.string().trim().max(80), age: z.number().int().min(13).max(120).nullable(), heightCm: z.number().min(50).max(250).nullable(), weightKg: z.number().min(20).max(500).nullable(), bodyFat: z.number().min(1).max(75).nullable(), goal: z.string().max(120), sex: z.enum(['male', 'female']).nullable().optional(), waistCm: z.number().min(20).max(300).nullable().optional(), neckCm: z.number().min(10).max(100).nullable().optional(), activityFactor: z.union([z.literal(1.2), z.literal(1.375), z.literal(1.55), z.literal(1.725), z.literal(1.9)]).nullable().optional(), calorieIntake: z.number().min(0).max(20000).nullable().optional(), averageIntake: z.number().min(0).max(20000).nullable().optional(), weightChangeKg: z.number().min(-200).max(200).nullable().optional(), trackingDays: z.number().int().min(1).max(3650).nullable().optional() }).parse(req.body);
-  const [user] = await db.update(users).set({ ...body, updatedAt: new Date() }).where(eq(users.id, res.locals.userId)).returning();
-  res.json(user ?? null);
+  const snapshotDate = z.string().date().optional().parse(req.body.snapshotDate) ?? new Date().toISOString().slice(0, 10);
+  const user = await db.transaction(async tx => {
+    const [updated] = await tx.update(users).set({ ...body, updatedAt: new Date() }).where(eq(users.id, res.locals.userId)).returning();
+    if (!updated) return null;
+    const snapshot = { age: updated.age, heightCm: updated.heightCm, weightKg: updated.weightKg, sex: updated.sex, waistCm: updated.waistCm, neckCm: updated.neckCm, activityFactor: updated.activityFactor, calorieIntake: updated.calorieIntake };
+    await tx.insert(bodySnapshots).values({ userId: updated.id, date: snapshotDate, ...snapshot }).onConflictDoUpdate({ target: [bodySnapshots.userId, bodySnapshots.date], set: snapshot });
+    return updated;
+  });
+  res.json(user);
 }));
+app.get('/api/body-snapshots', asyncRoute(async (_req, res) => { res.json(await db.select().from(bodySnapshots).where(eq(bodySnapshots.userId, res.locals.userId)).orderBy(desc(bodySnapshots.date)).limit(1000)); }));
 app.get('/api/plan', asyncRoute(async (_req, res) => { await db.insert(plans).values({ userId: res.locals.userId, ...defaultPlan }).onConflictDoNothing({ target: plans.userId }); const [plan] = await db.select().from(plans).where(eq(plans.userId, res.locals.userId)); res.json(plan); }));
 app.put('/api/plan', asyncRoute(async (req, res) => {
   const body = z.object({ split: z.string().max(80), days: z.array(z.object({ day: z.number().int().min(0).max(6), title: z.string().max(80), exercises: z.array(z.string().trim().min(1).max(100)).max(30) })).max(7) }).refine(v => new Set(v.days.map(d => d.day)).size === v.days.length, 'Days must be unique').parse(req.body);
@@ -69,6 +77,7 @@ app.put('/api/sessions/:date', asyncRoute(async (req, res) => {
   const [session] = await db.insert(sessions).values({ userId: res.locals.userId, date, ...body }).onConflictDoUpdate({ target: [sessions.userId, sessions.date], set: { ...body, updatedAt: new Date() } }).returning();
   res.json(session);
 }));
+app.use((_req, res) => { res.status(404).json({ error: 'API endpoint not found.' }); });
 app.use((err: Error, _req: Request, res: Response, _next: NextFunction) => { if (err instanceof ZodError) return res.status(400).json({ error: err.issues[0]?.message || 'Invalid input.' }); console.error(err); res.status(500).json({ error: 'Something went wrong.' }); });
 async function start() { await pool.query('SELECT 1'); app.listen(Number(process.env.PORT || 4000), '0.0.0.0', () => console.log(`API listening on port ${process.env.PORT || 4000}`)); }
 start().catch(err => { console.error(err); process.exit(1); });

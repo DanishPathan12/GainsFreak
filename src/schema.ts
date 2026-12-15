@@ -30,3 +30,12 @@ export const sessions = pgTable('sessions', {
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 }, table => [uniqueIndex('sessions_user_date_idx').on(table.userId, table.date)]);
+
+// One snapshot per local calendar day when a user saves their profile.
+export const bodySnapshots = pgTable('body_snapshots', {
+  id: id(), userId: text('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  date: text('date').notNull(), age: integer('age'), heightCm: doublePrecision('height_cm'),
+  weightKg: doublePrecision('weight_kg'), sex: text('sex'), waistCm: doublePrecision('waist_cm'),
+  neckCm: doublePrecision('neck_cm'), activityFactor: doublePrecision('activity_factor'),
+  calorieIntake: doublePrecision('calorie_intake'),
+}, table => [uniqueIndex('body_snapshots_user_date_idx').on(table.userId, table.date)]);
