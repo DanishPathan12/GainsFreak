@@ -71,6 +71,7 @@ app.put('/api/plan', asyncRoute(async (req, res) => {
 }));
 const dateString = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 app.get('/api/sessions', asyncRoute(async (_req, res) => { res.json(await db.select().from(sessions).where(eq(sessions.userId, res.locals.userId)).orderBy(desc(sessions.date)).limit(365)); }));
+app.get('/api/sessions/export', asyncRoute(async (_req, res) => { res.json(await db.select().from(sessions).where(eq(sessions.userId, res.locals.userId)).orderBy(desc(sessions.date))); }));
 app.put('/api/sessions/:date', asyncRoute(async (req, res) => {
   const date = dateString.parse(req.params.date);
   const body = z.object({ title: z.string().max(80), attended: z.boolean(), sets: z.array(z.object({ exercise: z.string().trim().min(1).max(100), weightKg: z.number().min(0).max(1000), reps: z.number().int().min(1).max(1000) })).max(100) }).parse(req.body);
